@@ -3,27 +3,27 @@ Aegis-Vanguard Season 3 Official Deterministic Benchmark
 Ruleset          : s3.0.1 (Armor Season 3 Combined Arms)
 arena-sim.mjs    : SHA-256 e1bb4b8845628237... (authentic official SDK)
 house-starter    : SHA-256 3751398937e00b8d... (/starters/controller.js)
-controller.js    : SHA-256 7b80e27dbc5b2dbf...
+controller.js    : SHA-256 b88d91db6bc8ca15...
 Schedule         : 100 seeds x 2 sides x 5 opponents = 1000 games
 ========================================================================
 
-  vs house-starter  : 185W - 12L -  3D  | Win Rate  92.5% | Avg Dmg 411:196 | Implied +456 Elo
-  vs brawler        : 175W - 25L -  0D  | Win Rate  87.5% | Avg Dmg 479:225 | Implied +338 Elo
-  vs holder         : 164W - 36L -  0D  | Win Rate  82.0% | Avg Dmg 436:171 | Implied +263 Elo
-  vs hunter         : 166W - 34L -  0D  | Win Rate  83.0% | Avg Dmg 339:334 | Implied +275 Elo
-  vs random         : 193W -  7L -  0D  | Win Rate  96.5% | Avg Dmg 322:144 | Implied +576 Elo
+  vs house-starter  : 200W -  0L -  0D  | Win Rate 100.0% | Avg Dmg 426:154 | Implied +920 Elo
+  vs brawler        : 199W -  1L -  0D  | Win Rate  99.5% | Avg Dmg 512:202 | Implied +920 Elo
+  vs holder         : 200W -  0L -  0D  | Win Rate 100.0% | Avg Dmg 487:160 | Implied +920 Elo
+  vs hunter         : 194W -  6L -  0D  | Win Rate  97.0% | Avg Dmg 380:301 | Implied +604 Elo
+  vs random         : 200W -  0L -  0D  | Win Rate 100.0% | Avg Dmg 313:160 | Implied +920 Elo
 
-=== OVERALL SUMMARY (1000 DETERMINISTIC GAMES in 198.22 s) ===
-Record            : 883W - 114L - 3D
-Win Rate          : 88.30% (95% Wilson CI: 86.2% - 90.1%)
-vs house-starter  : 185W - 12L - 3D (92.5% win rate, +456 Elo advantage)
-Panel Elo Delta   : +354 Elo over Season 3 house archetype panel
-Avg Damage / Game : 397.3 dealt vs 214.0 taken (ratio 1.86x)
+=== OVERALL SUMMARY (1000 DETERMINISTIC GAMES in 188.92 s) ===
+Record            : 993W - 7L - 0D
+Win Rate          : 99.30% (95% Wilson CI: 98.6% - 99.7%)
+vs house-starter  : 200W - 0L - 0D (100.0% win rate, +920 Elo advantage)
+Panel Elo Delta   : +861 Elo over Season 3 house archetype panel
+Avg Damage / Game : 423.6 dealt vs 195.3 taken (ratio 2.17x)
 Refused Orders    : 0.00 / game   | Tick Exceptions: 0
-Urban Block Share : 0.58% of ground hull ticks (enrolment threshold < 15%)
+Urban Block Share : 0.12% of ground hull ticks (enrolment threshold < 15%)
 Replays Verified  : 25/25 deterministic tick-hash checks passed
-By Map Family     : nature 640-30-0 (95.5%) | city 132-75-3 (62.9%) | bridge 111-9-0 (92.5%)
-Node CPU Profile  : hello() p50=0.87 ms, max=17.12 ms (< 80 ms budget)
-                    tick()  p50=0.013 ms, p99=0.113 ms, max=18.220 ms (3911/2607490 ticks > 0.8 ms)
+By Map Family     : nature 664-6-0 (99.1%) | city 209-1-0 (99.5%) | bridge 120-0-0 (100.0%)
+Node CPU Profile  : hello() p50=8.39 ms, max=28.36 ms (< 80 ms budget)
+                    tick()  p50=0.013 ms, p99=0.112 ms, max=16.970 ms (1502/2295157 ticks > 0.8 ms)
 
 Saved structured benchmark report to: d:\AI_EARN_MONEY\track1_battle_bot\github_repo_ready\benchmarks\latest_benchmark.json

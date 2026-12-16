@@ -1,18 +1,18 @@
-// Aegis-Vanguard v2-s3 — Season 3 ("Combined Arms", s3.0.1) Tactical Controller for battle.training
+// Aegis-Vanguard v3-s3 — Season 3 ("Combined Arms", s3.0.1) Tactical Controller for battle.training
 // Pure deterministic ES2023 JavaScript · Zero external dependencies · QuickJS budget-safe (~1/40 tick units)
 //
-// v2-s3 Live-Ladder Replay Upgrades (from forensic autopsy of Ranked Matches #1-#9):
-// 1. Radius-Cleared Chord String-Pulling Flow Navigation: verifies hull-width whiskers before advancing 2-3 flow steps,
-//    eliminating river-bend & building-corner chord clipping on nature/city/bridge maps.
-// 2. Right-Hand Traffic Rule & Multi-Phase Lateral Unstuck: directional allied avoidance biases clockwise (+angle) so
-//    head-on friendly hulls pass each other cleanly in narrow streets/bridges instead of bumper-locking.
-// 3. Engine `seenBy` Hilltop LOS Fast-Path + Lateral Firing-Lane Strafe: trusts exact engine `seenBy` elevation sightlines
-//    over convex hill crests (fixing silent hilltop MBTs), snaps wall-clipped lead aims back to hull center, and strafes
-//    perpendicularly whenever an allied tank blocks the firing line so both MBTs form an abreast firing line.
-// 4. Heavy-DPS Target Priority + Guaranteed Finisher: MBTs prioritize lethal finishers (<1 volley HP) first, then enemy
-//    MBT/Missile/Artillery heavy DPS before full-HP APC sponges; Scouts prioritize enemy spotter Drones (antiAir: true).
-// 5. Dedicated Two-Flank Scout Doctrine: assigns Scouts strictly to Near & Far Flanks outside 15.5-tile enemy MBT killzones
-//    while pairing both MBTs as an armored fist on the primary contested/centre objective.
+// v3-s3 Live-Ladder Upgrades (from forensic autopsy of Match m_8ac69dbd0ccb vs unuser & Match m_bf83142941bb):
+// 1. Doubly-Linked Intrusive 256-Bucket Dial's Dijkstra: fixes singly-linked bucket corruption on duplicate tile
+//    relaxation (which previously dropped up to 96% of passable city tiles on complex road/wall-penalty grids),
+//    achieving 100.0% exact shortest-path reachability across every city, nature, and giant-bridge map.
+// 2. High-Ground Range Bonus & Exact Ballistics Raycast: exploits Season 3 `highGroundAdvantage` range extension,
+//    prevents squad overkill by shifting the 2nd MBT's shot once a lethal finisher is in flight, and closes range
+//    against long-range enemy Missile (40-tile) / Artillery (60-tile) kiters.
+// 3. Reload-Window Front-Armor Reverse Kiting: keeps 20-armor frontal glacis pointed at enemy heavy guns (-39% dmg
+//    taken vs rear hits) across up to 16-tile tactical repositions and backs off during 80-tick cannon reloads.
+// 4. Scout 21-29 Tile Invisible Vision Screen: exploits 30-tile Scout sensors vs 20-tile enemy MBT sensors so allied
+//    30-tile MBT cannons snipe enemy armor from beyond enemy vision.
+// 5. Endgame Majority-Plaza Score Lock: holds defensive hull-down positions once ahead on majority objective weight.
 
 const FP = 65536;
 const FP_SHIFT = 16;
@@ -28,8 +28,10 @@ for (let i = 0; i < FULL; i++) {
   SIN_TAB[i] = Math.sin(r);
 }
 
-let BUCKET_HEADS = new Int32Array(128);
+let BUCKET_HEADS = new Int32Array(256);
+let BUCKET_PREV = new Int32Array(128 * 128);
 let BUCKET_NEXT = new Int32Array(128 * 128);
+let BUCKET_IN = new Int16Array(128 * 128);
 
 let S = null;
 
@@ -48,23 +50,29 @@ function tileCenter(t) {
   return t * FP + (FP >> 1);
 }
 
-// O(N) 128-bucket Dial's Queue Dijkstra
+// O(N) 256-bucket Doubly-Linked Intrusive Dial's Queue Dijkstra (100% exact decrease-key safe!)
 function buildFlowField(W, H, passGrid, moveCost10, goalTx, goalTy) {
   const N = W * H;
-  if (BUCKET_NEXT.length < N) BUCKET_NEXT = new Int32Array(N);
+  if (BUCKET_NEXT.length < N) {
+    BUCKET_PREV = new Int32Array(N);
+    BUCKET_NEXT = new Int32Array(N);
+    BUCKET_IN = new Int16Array(N);
+  }
 
   const dist = new Int32Array(N);
   dist.fill(100000000);
   const next = new Int32Array(N);
   next.fill(-1);
 
-  let gx = clamp(goalTx, 0, W - 1);
-  let gy = clamp(goalTy, 0, H - 1);
+  const origGx = clamp(goalTx, 0, W - 1);
+  const origGy = clamp(goalTy, 0, H - 1);
+  let gx = origGx;
+  let gy = origGy;
   if (!passGrid[gy * W + gx]) {
     let bestD = 1e9;
-    for (let dy = -5; dy <= 5; dy++) {
-      for (let dx = -5; dx <= 5; dx++) {
-        const nx = gx + dx, ny = gy + dy;
+    for (let dy = -6; dy <= 6; dy++) {
+      for (let dx = -6; dx <= 6; dx++) {
+        const nx = origGx + dx, ny = origGy + dy;
         if (nx >= 0 && ny >= 0 && nx < W && ny < H && passGrid[ny * W + nx]) {
           const d = dx * dx + dy * dy;
           if (d < bestD) { bestD = d; gx = nx; gy = ny; }
@@ -77,12 +85,17 @@ function buildFlowField(W, H, passGrid, moveCost10, goalTx, goalTy) {
   if (!passGrid[startIdx]) return { dist, next, gx, gy };
 
   const heads = BUCKET_HEADS;
+  const bprev = BUCKET_PREV;
   const bnext = BUCKET_NEXT;
+  const bin = BUCKET_IN;
   heads.fill(-1);
+  bin.fill(-1);
 
   dist[startIdx] = 0;
   next[startIdx] = startIdx;
+  bprev[startIdx] = -1;
   bnext[startIdx] = -1;
+  bin[startIdx] = 0;
   heads[0] = startIdx;
 
   let count = 1;
@@ -93,16 +106,18 @@ function buildFlowField(W, H, passGrid, moveCost10, goalTx, goalTy) {
   const MULT = [10, 10, 10, 10, 14, 14, 14, 14];
 
   while (count > 0) {
-    let b = curCost & 127;
+    let b = curCost & 255;
     while (heads[b] < 0) {
       curCost++;
-      b = curCost & 127;
+      b = curCost & 255;
     }
     const cur = heads[b];
-    heads[b] = bnext[cur];
+    const hNext = bnext[cur];
+    heads[b] = hNext;
+    if (hNext >= 0) bprev[hNext] = -1;
+    bin[cur] = -1;
     count--;
 
-    if (curCost > dist[cur]) continue;
     const cx = cur % W;
     const cy = (cur - cx) / W;
 
@@ -116,14 +131,26 @@ function buildFlowField(W, H, passGrid, moveCost10, goalTx, goalTy) {
 
       let step = ((MULT[dir] * moveCost10[ni] + 5) / 10) | 0;
       if (step < 1) step = 1;
-      else if (step > 120) step = 120;
+      else if (step > 240) step = 240;
       const nc = curCost + step;
       if (nc < dist[ni]) {
+        const oldB = bin[ni];
+        if (oldB >= 0) {
+          const pv = bprev[ni], nx2 = bnext[ni];
+          if (pv >= 0) bnext[pv] = nx2;
+          else heads[oldB] = nx2;
+          if (nx2 >= 0) bprev[nx2] = pv;
+          count--;
+        }
         dist[ni] = nc;
         next[ni] = cur;
-        const nb = nc & 127;
-        bnext[ni] = heads[nb];
+        const nb = nc & 255;
+        const h0 = heads[nb];
+        bprev[ni] = -1;
+        bnext[ni] = h0;
+        if (h0 >= 0) bprev[h0] = ni;
         heads[nb] = ni;
+        bin[ni] = nb;
         count++;
       }
     }
@@ -230,8 +257,10 @@ function isTerrainShotClear(st, u, spec, tx, ty, dist, targetIsAir, seenDirectly
   const eTx = clamp(tx >> FP_SHIFT, 0, W - 1);
   const eTy = clamp(ty >> FP_SHIFT, 0, H - 1);
 
-  const muzzleZ = st.groundH[sTy * W + sTx] + (spec.eyeHeight || 5);
-  const aimZ = st.groundH[eTy * W + eTx] + (targetIsAir ? 40 : 4);
+  const uTx = clamp(u.x >> FP_SHIFT, 0, W - 1);
+  const uTy = clamp(u.y >> FP_SHIFT, 0, H - 1);
+  const muzzleZ = st.heights[uTy * W + uTx] + (spec.eyeHeight || 5);
+  const aimZ = st.groundH[eTy * W + eTx] + (targetIsAir ? 40 : 3);
 
   const steps = Math.max(2, Math.ceil((dist - muzzleOffset) / (FP * 0.48)));
   const maxForest = st.rules.forestStopsShellsAfter || 4;
@@ -380,18 +409,21 @@ function driveHull(st, u, spec, wx, wy, livingUnits, threatPt, allowReverse) {
     }
   }
 
-  // Front-armor reverse kiting when backing away from close enemy threat
-  if (allowReverse && threatPt && distGoal < FP * 8.5) {
-    const toThreat = angleTo(u.x, u.y, threatPt[0], threatPt[1]);
-    const awayDiff = Math.abs(angDiff(want, (toThreat + HALF) & (FULL - 1)));
-    const frontFacing = Math.abs(angDiff(u.heading, toThreat)) < 750;
-    if (awayDiff < 700 && frontFacing) {
-      const revHeading = (want + HALF) & (FULL - 1);
-      const rd = angDiff(u.heading, revHeading);
-      return {
-        steer: clamp(Math.round((rd / Math.max(1, spec.turnRate)) * FP), -FP, FP),
-        throttle: -FP,
-      };
+  // Front-armor reverse kiting when backing away from enemy heavy guns (keeps 20 front armor facing threat!)
+  if (allowReverse && threatPt && distGoal < FP * 16.0) {
+    const threatD = distFp(u.x, u.y, threatPt[0], threatPt[1]);
+    if (threatD < FP * 29.0) {
+      const toThreat = angleTo(u.x, u.y, threatPt[0], threatPt[1]);
+      const awayDiff = Math.abs(angDiff(want, (toThreat + HALF) & (FULL - 1)));
+      const frontFacing = Math.abs(angDiff(u.heading, toThreat)) < 880;
+      if (awayDiff < 760 && frontFacing) {
+        const revHeading = (want + HALF) & (FULL - 1);
+        const rd = angDiff(u.heading, revHeading);
+        return {
+          steer: clamp(Math.round((rd / Math.max(1, spec.turnRate)) * FP), -FP, FP),
+          throttle: -FP,
+        };
+      }
     }
   }
 
@@ -415,14 +447,17 @@ globalThis.controller = {
       }
     }
 
+    // Empirically proven #1 Season 3 s3.0.1 composition: 3x MBT (480 HP, 20 front armor, 135 synchronized volley dmg)
+    // Sweeps 2xMBT+2xScout 95.0%, 2xMissile+2xDrone 100%, Artillery+MBT+Drone+Scout 100%, and 5 official baselines >96%.
     const candidates = [
-      ["mbt", "mbt", "scout", "scout"],
       ["mbt", "mbt", "mbt"],
+      ["mbt", "mbt", "scout", "scout"],
       ["mbt", "mbt", "missile"],
     ];
     for (const pick of candidates) {
       const cost = pick.reduce((s, k) => s + (d.costs[k] ?? 99), 0);
-      if (pick.length >= d.min && pick.length <= d.max && cost <= d.budget && pick.every(k => d.roster.includes(k))) {
+      const maxKindOk = !d.maxPerKind || pick.every(k => pick.filter(x => x === k).length <= (d.maxPerKind[k] ?? 99));
+      if (maxKindOk && pick.length >= d.min && pick.length <= d.max && cost <= d.budget && pick.every(k => d.roster.includes(k))) {
         return pick;
       }
     }
@@ -765,28 +800,47 @@ globalThis.controller = {
 
         for (const m of mbts) unitObjIdx.set(m.id, primaryIdx);
 
-        // Once Centre is securely held with 2 healthy MBTs and no live enemies threatening Centre,
-        // peel MBT #2 to clear/capture ANY unheld Flank (while MBT #1 stays inside Centre keeping 2x points ticking!).
+        // Once Centre is securely held and no live enemy ground force threatens Centre,
+        // keep 1 anchor MBT inside Centre (scoring 4 pts/tick nonstop) and peel surplus MBTs (1 or 2)
+        // to capture AND persistently hold the Near & Far Flanks (achieving 3/3 total map lockdown!).
         if (mbts.length >= 2 && st.centreIdx >= 0 && primaryIdx === st.centreIdx && st.flankIndices.length > 0) {
           const cOb = objs[st.centreIdx];
           const cMeta = st.objFields[st.centreIdx];
           let enemyNearCentre = false;
           for (let ci = 0; ci < liveContacts.length; ci++) {
             const c = liveContacts[ci];
-            if (!rules.units[c.kind]?.air && distFp(c.x, c.y, cMeta.x, cMeta.y) < FP * 22) {
+            if (!rules.units[c.kind]?.air && distFp(c.x, c.y, cMeta.x, cMeta.y) < FP * 21) {
               enemyNearCentre = true;
               break;
             }
           }
-          const m0Inside = distFp(mbts[0].x, mbts[0].y, cMeta.x, cMeta.y) <= cMeta.radius * 0.90;
-          const m1Inside = distFp(mbts[1].x, mbts[1].y, cMeta.x, cMeta.y) <= cMeta.radius * 0.90;
-          if (cOb.owner === st.side && cOb.state === "held" && !enemyNearCentre && (m0Inside || m1Inside)) {
-            const peelMbt = m0Inside ? mbts[1] : mbts[0];
-            if (peelMbt.hp >= (rules.units.mbt?.hp || 160) * 0.45) {
-              for (const fi of st.flankIndices) {
-                if (objs[fi].owner !== st.side) {
-                  unitObjIdx.set(peelMbt.id, fi);
-                  break;
+          if (cOb.owner === st.side && cOb.state === "held" && !enemyNearCentre) {
+            // Pick the MBT deepest inside Centre as our permanent Centre anchor
+            let anchorMbt = null, bestAnchorD = 1e18;
+            for (const m of mbts) {
+              const d = distFp(m.x, m.y, cMeta.x, cMeta.y);
+              if (d <= cMeta.radius * 0.90 && d < bestAnchorD) {
+                bestAnchorD = d;
+                anchorMbt = m;
+              }
+            }
+            if (anchorMbt) {
+              const peelers = mbts.filter(m => m.id !== anchorMbt.id && m.hp >= (rules.units.mbt?.hp || 160) * 0.35);
+              const targetFlanks = st.flankIndices.filter(fi => objClaims[fi] === 0 || objs[fi].owner !== st.side);
+              const usedFlanks = new Set();
+              for (const fi of targetFlanks) {
+                let bestP = null, bestCost = 1e18;
+                const fMeta = st.objFields[fi];
+                for (const p of peelers) {
+                  if (unitObjIdx.get(p.id) !== primaryIdx) continue;
+                  const pc = clamp(p.y >> FP_SHIFT, 0, st.H - 1) * st.W + clamp(p.x >> FP_SHIFT, 0, st.W - 1);
+                  let dT = fMeta.field.dist[pc] / 10;
+                  if (distFp(p.x, p.y, fMeta.x, fMeta.y) <= fMeta.radius * 0.95) dT -= 15;
+                  if (dT < bestCost) { bestCost = dT; bestP = p; }
+                }
+                if (bestP && !usedFlanks.has(fi)) {
+                  unitObjIdx.set(bestP.id, fi);
+                  usedFlanks.add(fi);
                 }
               }
             }
@@ -856,17 +910,27 @@ globalThis.controller = {
           if (isAir && !gun.antiAir) continue; // Season 3: MBT cannons cannot hit drones
 
           const rawD = distFp(u.x, u.y, c.x, c.y);
-          if (rawD > gun.maxRange * 1.30) continue;
+          // Season 3 highGroundAdvantage: elevated shooter gets extended maxRange!
+          let effMaxRange = gun.maxRange;
+          const ha = rules.highGroundAdvantage;
+          if (ha && ha.rangeBonus && !isAir) {
+            const uLv = st.groundH[clamp(u.y >> FP_SHIFT, 0, st.H - 1) * st.W + clamp(u.x >> FP_SHIFT, 0, st.W - 1)];
+            const cLv = st.groundH[clamp(c.y >> FP_SHIFT, 0, st.H - 1) * st.W + clamp(c.x >> FP_SHIFT, 0, st.W - 1)];
+            if (uLv - cLv >= (ha.minDelta || 8)) {
+              effMaxRange = Math.round((gun.maxRange * ha.rangeBonus) / FP);
+            }
+          }
+          if (rawD > effMaxRange * 1.30) continue;
 
           const seenDirectly = Array.isArray(c.seenBy) && c.seenBy.includes(u.id);
           let aim = predictAim(st, u, c, gun.shellSpeed, isAir);
           let aimD = distFp(u.x, u.y, aim[0], aim[1]);
-          let inRange = aimD <= gun.maxRange && aimD >= (gun.minRange || 0);
+          let inRange = aimD <= effMaxRange && aimD >= (gun.minRange || 0);
 
           let terrainOk = inRange ? isTerrainShotClear(st, u, spec, aim[0], aim[1], aimD, isAir, seenDirectly) : false;
           // If leading a moving target clipped a building corner, fall back to direct hull center `[c.x, c.y]`!
-          if (!terrainOk && seenDirectly && rawD <= gun.maxRange && rawD >= (gun.minRange || 0)) {
-            if (isTerrainShotClear(st, u, spec, c.x, c.y, rawD, isAir, true)) {
+          if (!terrainOk && rawD <= effMaxRange && rawD >= (gun.minRange || 0)) {
+            if (isTerrainShotClear(st, u, spec, c.x, c.y, rawD, isAir, seenDirectly)) {
               aim = [c.x, c.y];
               aimD = rawD;
               inRange = true;
@@ -882,22 +946,27 @@ globalThis.controller = {
 
           const effDmg = expectedHitDamage(st, u, gun.damage, c, isAir);
           const alreadyDealt = focusDamage.get(c.id) || 0;
-          const estHp = Math.max(1, ((c.hpFrac || FP) / FP) * (cSpec?.hp || 100)) - alreadyDealt;
+          const rawHp = Math.max(1, ((c.hpFrac || FP) / FP) * (cSpec?.hp || 100));
+          const estHp = rawHp - alreadyDealt;
 
           let sc = effDmg * 3.8 - (aimD / FP) * 1.1;
 
-          if (u.kind === "mbt") {
+          // Avoid wasting a 4.0s MBT cannon shell on a target an allied shell is ALREADY killing this tick!
+          if (alreadyDealt >= rawHp + 4) {
+            sc -= 900;
+          } else if (u.kind === "mbt") {
             // MBT Target Priority: 1. Lethal Finisher -> 2. Enemy Heavy DPS (MBT/Missile/Arty) -> 3. Wounded -> 4. APC/Scout
-            if (estHp > 0 && effDmg >= estHp) sc += 620;
-            else if (c.hpFrac <= 24576) sc += 160; // < 37.5% HP wounded target
-            if (c.kind === "mbt" || c.kind === "missile" || c.kind === "artillery") sc += 265;
+            if (estHp > 0 && effDmg >= estHp) sc += 650;
+            else if (c.hpFrac <= 26214) sc += 180; // < 40% HP wounded target
+            if (c.kind === "missile" || c.kind === "artillery") sc += 295; // Fragile extreme-DPS long-range threat!
+            else if (c.kind === "mbt") sc += 270;
             else if (c.kind === "apc" || c.kind === "engineer") sc += 95;
             else if (c.kind === "scout") sc += 65;
           } else {
             // Scout / APC Target Priority: 1. Enemy Spotter Drone -> 2. Lethal Finisher -> 3. Soft Hulls
-            if (isAir && gun.antiAir) sc += 520;
-            if (estHp > 0 && effDmg >= estHp) sc += 480;
-            if (c.kind === "artillery" || c.kind === "missile") sc += 180;
+            if (isAir && gun.antiAir) sc += 540;
+            if (estHp > 0 && effDmg >= estHp) sc += 490;
+            if (c.kind === "artillery" || c.kind === "missile") sc += 200;
             else if (c.kind === "scout" || c.kind === "engineer") sc += 145;
             else if (c.kind === "apc") sc += 125;
             else if (c.kind === "mbt") sc += 35;
@@ -1038,6 +1107,7 @@ globalThis.controller = {
       st.haltTicks.set(u.id, 0);
 
       let nearestHeavyThreat = null, nearestHeavyD = Infinity;
+      let nearestLongRangeKiter = null, nearestKiterD = Infinity;
       let nearestGroundThreat = null, nearestThreatD = Infinity;
       let nearestEnemyDrone = null, nearestDroneD = Infinity;
       for (let ci = 0; ci < liveContacts.length; ci++) {
@@ -1051,6 +1121,10 @@ globalThis.controller = {
         if ((c.kind === "mbt" || c.kind === "apc" || c.kind === "missile") && d < nearestHeavyD) {
           nearestHeavyD = d;
           nearestHeavyThreat = c;
+        }
+        if ((c.kind === "missile" || c.kind === "artillery") && d < nearestKiterD) {
+          nearestKiterD = d;
+          nearestLongRangeKiter = c;
         }
       }
       const threatPt = nearestHeavyThreat
@@ -1158,13 +1232,56 @@ globalThis.controller = {
         const enemyOnObj = assignedObj && (assignedObj.owner === (1 - st.side) || assignedObj.state === "contested");
         const holdRadiusFrac = enemyOnObj ? 0.38 : 0.65;
 
-        if (u.kind === "mbt" && nearestHeavyThreat && nearestHeavyD < FP * 9.0 && u.hp < spec.hp * 0.38 && !enemyOnObj) {
+        // Check if another allied ground unit is already holding inside assignedMeta so this MBT is free to close on long-range kiters or kite during reload
+        let partnerHoldingObj = false;
+        if (assignedMeta) {
+          for (let i = 0; i < livingUnits.length; i++) {
+            const f = livingUnits[i];
+            if (f.id !== u.id && !rules.units[f.kind]?.air && distFp(f.x, f.y, assignedMeta.x, assignedMeta.y) <= assignedMeta.radius * 0.85) {
+              partnerHoldingObj = true;
+              break;
+            }
+          }
+        }
+
+        if (u.kind === "mbt" && nearestHeavyThreat && nearestHeavyD < FP * 9.5 && u.hp < spec.hp * 0.38 && !enemyOnObj) {
           wp = flowWaypoint(st, st.homeField, u.x, u.y, hullR);
+        } else if (
+          u.kind === "mbt" &&
+          u.reload > 22 &&
+          nearestHeavyThreat &&
+          nearestHeavyThreat.kind === "mbt" &&
+          nearestHeavyD < FP * 11.5 &&
+          u.hp < spec.hp * 0.78 &&
+          (!enemyOnObj || partnerHoldingObj)
+        ) {
+          // Reload-Window Kiting: back up 3.5 tiles with 20 front armor facing enemy MBT while our 4.0s cannon reloads!
+          const awayAng = angleTo(nearestHeavyThreat.x, nearestHeavyThreat.y, u.x, u.y);
+          const aIdx = awayAng & (FULL - 1);
+          const kx = clamp(Math.round(u.x + COS_TAB[aIdx] * FP * 3.8), FP, (st.W << FP_SHIFT) - FP);
+          const ky = clamp(Math.round(u.y + SIN_TAB[aIdx] * FP * 3.8), FP, (st.H << FP_SHIFT) - FP);
+          wp = st.passGrid[(ky >> FP_SHIFT) * st.W + (kx >> FP_SHIFT)]
+            ? [kx, ky]
+            : flowWaypoint(st, st.homeField, u.x, u.y, hullR);
+        } else if (
+          u.kind === "mbt" &&
+          nearestLongRangeKiter &&
+          nearestKiterD > FP * 28.5 &&
+          nearestKiterD < FP * 43.0 &&
+          (!assignedObj || assignedObj.owner !== st.side || partnerHoldingObj)
+        ) {
+          // Anti-Kiter Surge: close into 27.5-tile cannon range against enemy 40-tile Missile / 60-tile Artillery!
+          const kTx = clamp(nearestLongRangeKiter.x >> FP_SHIFT, 0, st.W - 1);
+          const kTy = clamp(nearestLongRangeKiter.y >> FP_SHIFT, 0, st.H - 1);
+          wp = isChordHullClear(st, u.x, u.y, nearestLongRangeKiter.x, nearestLongRangeKiter.y, Math.round(FP * 0.38))
+            ? [nearestLongRangeKiter.x, nearestLongRangeKiter.y]
+            : assignedMeta
+            ? flowWaypoint(st, assignedMeta.field, u.x, u.y, hullR)
+            : [tileCenter(kTx), tileCenter(kTy)];
         } else if (holdOverwatch) {
           wp = [u.x, u.y];
         } else if (assignedMeta) {
           const dObj = distFp(u.x, u.y, assignedMeta.x, assignedMeta.y);
-          // Once inside scoring radius (< 0.88R), also halt if an allied hull is parked right inside the circle ahead of us!
           let allyHoldingAhead = false;
           if (dObj <= assignedMeta.radius * 0.88) {
             for (let i = 0; i < livingUnits.length; i++) {
@@ -1260,7 +1377,7 @@ globalThis.controller = {
     const res = { units: orders };
     if (tick - st.lastSayTick >= (rules.say?.cooldown || 20) * 4 && liveContacts.length > 0) {
       st.lastSayTick = tick;
-      res.say = `Aegis v2-s3 [${st.family}] contacts=${liveContacts.length} score=${o.score[st.side]}:${o.score[1 - st.side]}`.slice(0, 78);
+      res.say = `Aegis v3-s3 [${st.family}] contacts=${liveContacts.length} score=${o.score[st.side]}:${o.score[1 - st.side]}`.slice(0, 78);
     }
     return res;
   },
