@@ -1,10 +1,10 @@
 {
-  "generated_at": "2026-12-16T09:08:41.644Z",
+  "generated_at": "2026-12-16T15:05:53.914Z",
   "engine": {
     "rules_version": "s3.0.1",
     "arena_sim_sha256": "e1bb4b8845628237f9a420ae9f248d3b99ba227094936a4769385b6d78c8184a",
     "house_starter_sha256": "3751398937e00b8d5c7124b9e7aa5c7ed83abcf51c050c010fcda65597237082",
-    "controller_sha256": "0cb748818ab8fdb6a8d1f3b4fc032dc82cd80d49c021c0bcb51971e1f14c5af9"
+    "controller_sha256": "7b80e27dbc5b2dbfc8b4f94f707b489741aedfb759564c2650598918402b2372"
   },
   "config": {
     "seeds": 100,
@@ -18,88 +18,88 @@
     "total_games": 1000
   },
   "overall": {
-    "wins": 862,
-    "losses": 136,
-    "draws": 2,
-    "win_rate_pct": 86.2,
+    "wins": 883,
+    "losses": 114,
+    "draws": 3,
+    "win_rate_pct": 88.3,
     "wilson_95_ci_pct": [
-      83.92,
-      88.2
+      86.16,
+      90.15
     ],
-    "panel_elo_delta": 320,
-    "vs_house_starter_win_rate_pct": 87.5,
-    "vs_house_starter_elo_delta": 346,
-    "avg_damage_dealt": 379.6,
-    "avg_damage_taken": 235.2,
+    "panel_elo_delta": 354,
+    "vs_house_starter_win_rate_pct": 92.5,
+    "vs_house_starter_elo_delta": 456,
+    "avg_damage_dealt": 397.3,
+    "avg_damage_taken": 214,
     "refused_orders_per_game": 0,
     "tick_errors": 0,
-    "urban_blocked_pct": 1.09,
+    "urban_blocked_pct": 0.58,
     "replays_verified": "25/25"
   },
   "per_opponent": {
     "house-starter": {
-      "w": 175,
-      "l": 23,
-      "d": 2,
-      "dealt": 77608,
-      "taken": 43274
+      "w": 185,
+      "l": 12,
+      "d": 3,
+      "dealt": 82107,
+      "taken": 39171
     },
     "brawler": {
-      "w": 169,
-      "l": 31,
+      "w": 175,
+      "l": 25,
       "d": 0,
-      "dealt": 90420,
-      "taken": 51354
+      "dealt": 95732,
+      "taken": 44937
     },
     "holder": {
-      "w": 165,
-      "l": 35,
+      "w": 164,
+      "l": 36,
       "d": 0,
-      "dealt": 84549,
-      "taken": 41104
+      "dealt": 87233,
+      "taken": 34198
     },
     "hunter": {
-      "w": 168,
-      "l": 32,
+      "w": 166,
+      "l": 34,
       "d": 0,
-      "dealt": 64479,
-      "taken": 68144
+      "dealt": 67791,
+      "taken": 66857
     },
     "random": {
-      "w": 185,
-      "l": 15,
+      "w": 193,
+      "l": 7,
       "d": 0,
-      "dealt": 62565,
-      "taken": 31298
+      "dealt": 64402,
+      "taken": 28855
     }
   },
   "per_map_family": {
     "nature": {
-      "w": 634,
-      "l": 36,
+      "w": 640,
+      "l": 30,
       "d": 0,
       "games": 670
     },
     "city": {
-      "w": 115,
-      "l": 93,
-      "d": 2,
+      "w": 132,
+      "l": 75,
+      "d": 3,
       "games": 210
     },
     "bridge": {
-      "w": 113,
-      "l": 7,
+      "w": 111,
+      "l": 9,
       "d": 0,
       "games": 120
     }
   },
   "cpu_profile_node_ms": {
-    "hello_p50": 0.454,
-    "hello_max": 10.867,
-    "tick_p50": 0.0034,
-    "tick_p99": 0.0283,
-    "tick_max": 9.1162,
-    "total_ticks_profiled": 2882716,
-    "ticks_over_0_8ms": 210
+    "hello_p50": 0.871,
+    "hello_max": 17.116,
+    "tick_p50": 0.0125,
+    "tick_p99": 0.1133,
+    "tick_max": 18.2203,
+    "total_ticks_profiled": 2607490,
+    "ticks_over_0_8ms": 3911
   }
 }
