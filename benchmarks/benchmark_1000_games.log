@@ -1,0 +1,29 @@
+========================================================================
+Aegis-Vanguard Season 3 Official Deterministic Benchmark
+Ruleset          : s3.0.1 (Armor Season 3 Combined Arms)
+arena-sim.mjs    : SHA-256 e1bb4b8845628237... (authentic official SDK)
+house-starter    : SHA-256 3751398937e00b8d... (/starters/controller.js)
+controller.js    : SHA-256 0cb748818ab8fdb6...
+Schedule         : 100 seeds x 2 sides x 5 opponents = 1000 games
+========================================================================
+
+  vs house-starter  : 175W - 23L -  2D  | Win Rate  87.5% | Avg Dmg 388:216 | Implied +346 Elo
+  vs brawler        : 169W - 31L -  0D  | Win Rate  84.5% | Avg Dmg 452:257 | Implied +295 Elo
+  vs holder         : 165W - 35L -  0D  | Win Rate  82.5% | Avg Dmg 423:206 | Implied +269 Elo
+  vs hunter         : 168W - 32L -  0D  | Win Rate  84.0% | Avg Dmg 322:341 | Implied +288 Elo
+  vs random         : 185W - 15L -  0D  | Win Rate  92.5% | Avg Dmg 313:156 | Implied +436 Elo
+
+=== OVERALL SUMMARY (1000 DETERMINISTIC GAMES in 93.07 s) ===
+Record            : 862W - 136L - 2D
+Win Rate          : 86.20% (95% Wilson CI: 83.9% - 88.2%)
+vs house-starter  : 175W - 23L - 2D (87.5% win rate, +346 Elo advantage)
+Panel Elo Delta   : +320 Elo over Season 3 house archetype panel
+Avg Damage / Game : 379.6 dealt vs 235.2 taken (ratio 1.61x)
+Refused Orders    : 0.00 / game   | Tick Exceptions: 0
+Urban Block Share : 1.09% of ground hull ticks (enrolment threshold < 15%)
+Replays Verified  : 25/25 deterministic tick-hash checks passed
+By Map Family     : nature 634-36-0 (94.6%) | city 115-93-2 (54.8%) | bridge 113-7-0 (94.2%)
+Node CPU Profile  : hello() p50=0.45 ms, max=10.87 ms (< 80 ms budget)
+                    tick()  p50=0.003 ms, p99=0.028 ms, max=9.116 ms (210/2882716 ticks > 0.8 ms)
+
+Saved structured benchmark report to: d:\AI_EARN_MONEY\track1_battle_bot\github_repo_ready\benchmarks\latest_benchmark.json

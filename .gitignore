@@ -1,0 +1,6 @@
+node_modules/
+sdk/
+replays/
+.env
+*.key
+credentials*.json

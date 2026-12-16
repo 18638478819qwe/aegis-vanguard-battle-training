@@ -1,0 +1,21 @@
+{
+  "name": "aegis-vanguard-battle-training",
+  "version": "2.0.0",
+  "description": "Aegis-Vanguard Season 3 Combined-Arms Tactical Controller for battle.training",
+  "type": "module",
+  "main": "controller.js",
+  "scripts": {
+    "benchmark": "node benchmark.mjs --seeds 50 --save-report",
+    "benchmark:quick": "node benchmark.mjs --seeds 10",
+    "benchmark:1000": "node benchmark.mjs --seeds 100 --save-report"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/18638478819qwe/aegis-vanguard-battle-training.git"
+  },
+  "author": "sanger (18638478819qwe)",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

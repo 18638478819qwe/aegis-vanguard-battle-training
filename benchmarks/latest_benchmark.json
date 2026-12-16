@@ -1,0 +1,105 @@
+{
+  "generated_at": "2026-12-16T09:08:41.644Z",
+  "engine": {
+    "rules_version": "s3.0.1",
+    "arena_sim_sha256": "e1bb4b8845628237f9a420ae9f248d3b99ba227094936a4769385b6d78c8184a",
+    "house_starter_sha256": "3751398937e00b8d5c7124b9e7aa5c7ed83abcf51c050c010fcda65597237082",
+    "controller_sha256": "0cb748818ab8fdb6a8d1f3b4fc032dc82cd80d49c021c0bcb51971e1f14c5af9"
+  },
+  "config": {
+    "seeds": 100,
+    "opponents": [
+      "house-starter",
+      "brawler",
+      "holder",
+      "hunter",
+      "random"
+    ],
+    "total_games": 1000
+  },
+  "overall": {
+    "wins": 862,
+    "losses": 136,
+    "draws": 2,
+    "win_rate_pct": 86.2,
+    "wilson_95_ci_pct": [
+      83.92,
+      88.2
+    ],
+    "panel_elo_delta": 320,
+    "vs_house_starter_win_rate_pct": 87.5,
+    "vs_house_starter_elo_delta": 346,
+    "avg_damage_dealt": 379.6,
+    "avg_damage_taken": 235.2,
+    "refused_orders_per_game": 0,
+    "tick_errors": 0,
+    "urban_blocked_pct": 1.09,
+    "replays_verified": "25/25"
+  },
+  "per_opponent": {
+    "house-starter": {
+      "w": 175,
+      "l": 23,
+      "d": 2,
+      "dealt": 77608,
+      "taken": 43274
+    },
+    "brawler": {
+      "w": 169,
+      "l": 31,
+      "d": 0,
+      "dealt": 90420,
+      "taken": 51354
+    },
+    "holder": {
+      "w": 165,
+      "l": 35,
+      "d": 0,
+      "dealt": 84549,
+      "taken": 41104
+    },
+    "hunter": {
+      "w": 168,
+      "l": 32,
+      "d": 0,
+      "dealt": 64479,
+      "taken": 68144
+    },
+    "random": {
+      "w": 185,
+      "l": 15,
+      "d": 0,
+      "dealt": 62565,
+      "taken": 31298
+    }
+  },
+  "per_map_family": {
+    "nature": {
+      "w": 634,
+      "l": 36,
+      "d": 0,
+      "games": 670
+    },
+    "city": {
+      "w": 115,
+      "l": 93,
+      "d": 2,
+      "games": 210
+    },
+    "bridge": {
+      "w": 113,
+      "l": 7,
+      "d": 0,
+      "games": 120
+    }
+  },
+  "cpu_profile_node_ms": {
+    "hello_p50": 0.454,
+    "hello_max": 10.867,
+    "tick_p50": 0.0034,
+    "tick_p99": 0.0283,
+    "tick_max": 9.1162,
+    "total_ticks_profiled": 2882716,
+    "ticks_over_0_8ms": 210
+  }
+}
